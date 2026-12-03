@@ -90,14 +90,16 @@ void setup() {
 
   bool initOk = true;
   String initFail = "";
-
+  // removi de if + else if para que todos os sistemas sejam testados
   if (!initFlightControlTask()) {
     initFail = "FATAL: FlightControl init failed (sensors/servo?)";
     initOk = false;
-  } else if (!initTelemetryTask()) {
+  }
+  if (!initTelemetryTask()) {
     initFail = "FATAL: Telemetry init failed (LoRa/FS/GPS?)";
     initOk = false;
-  } else if (!initLoggerTask()) {
+  }
+  if(!initLoggerTask()) {
     initFail = "FATAL: Logger init failed";
     initOk = false;
   }

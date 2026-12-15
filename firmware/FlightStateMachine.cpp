@@ -34,6 +34,7 @@ FlightStateMachine::FlightStateMachine(BMP585Sensor* baro, LSM6DS3Sensor* imu)
       _imu(imu),
       _state(IDLE),
       _ready(false),
+      _mode(FlightMode::NOMINAL),
       _liftoffDetected(false),
       _burnoutDetected(false),
       _apogeeDetected(false),
@@ -60,6 +61,7 @@ FlightMode  FlightStateMachine::begin() {
   }
   else{
     _mode = FlightMode::NO_FLIGHT;
+    _ready = false;
     return FlightMode::NO_FLIGHT;
   }
 
@@ -106,6 +108,7 @@ void FlightStateMachine::reset() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 void FlightStateMachine::update() {
+  // trocar futuramente pelas funcoes dos sensores
   if (!_ready || !_baro->isReady() || !_imu->isReady()) return;
 
   const float height = _baro->getAltitude();
@@ -142,18 +145,38 @@ void FlightStateMachine::update() {
   switch (_state) {
 
     case IDLE:
-      // Sustained-altitude guard: shaking the board produces accel spikes AND
-      // a baro pressure puff that crosses LIFTOFF_MIN_HEIGHT for 1-2 samples.
-      // A real ascent holds the height for many consecutive cycles, so require
-      // both the timed accel confirmation AND sustained height above the guard.
-      if (!_liftoffDetected) {
+      // detectar cada um dos estados em cada um dos modos de voo
+
+      // flight mode nominal
+      if (_mode == FlightMode::NOMINAL){
+        if (!_liftoffDetected) {
+          _altAboveCount = (height > LIFTOFF_MIN_HEIGHT) ? _altAboveCount + 1 : 0;
+          if (_altAboveCount >= LIFTOFF_ALT_CONFIRM_CYCLES &&
+              detectLiftoffTimed(_filtAx, _filtAy, _filtAz)) {
+            _liftoffDetected = true;
+            transitionTo(ASCENT);
+          }
+        }
+      }
+      if(_mode == FlightMode::BARO_ONLY){
+        // flight mode baro only 
         _altAboveCount = (height > LIFTOFF_MIN_HEIGHT) ? _altAboveCount + 1 : 0;
-        if (_altAboveCount >= LIFTOFF_ALT_CONFIRM_CYCLES &&
-            detectLiftoffTimed(_filtAx, _filtAy, _filtAz)) {
+        if (_altAboveCount >= LIFTOFF_ALT_CONFIRM_CYCLES){
           _liftoffDetected = true;
           transitionTo(ASCENT);
         }
       }
+      if (_mode == FlightMode::IMU_ONLY){
+        if (!_liftoffDetected) {
+          if (detectLiftoffTimed(_filtAx, _filtAy, _filtAz)) {
+            _liftoffDetected = true;
+            transitionTo(ASCENT);
+          }
+        }
+      }
+
+
+
       break;
 
     case ASCENT:

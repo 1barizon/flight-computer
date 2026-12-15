@@ -33,7 +33,7 @@
  * Validated with real data in extras/FSM_tester/13_30_11-Dados.csv
  * Reference: test/FSM/FSM.ino (4-state implementation)
  */
-enum FlightState {
+enum FlightState uint8_t {
   IDLE = 0,      ///< Pre-launch, waiting on ground
   ASCENT = 1,    ///< Climbing (LIFTOFF → BURNOUT → APOGEE)
   DESCENT = 2,   ///< Descent (FREEFALL → PARACHUTE → LANDING)

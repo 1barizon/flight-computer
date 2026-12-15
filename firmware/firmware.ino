@@ -81,30 +81,23 @@ void setup() {
   Serial.begin(115200);
   pinMode(BUZZER_PIN, OUTPUT);
 
-  // I2C/SPI bus init is owned by the subsystems that use it:
-  //   - Wire.begin()      -> initFlightControlTask() (BMP585 + LSM6DS3)
-  //   - SPI.begin() remap -> initTelemetryTask(), BEFORE setupStorage()
-  //     (SD.begin uses the global SPI object; without the pin remap the SD
-  //     card is probed on the ESP32-S3 default SPI pins and always falls
-  //     back to LittleFS. setupLoRa() re-issues SPI.begin() — idempotent.)
-
   bool initOk = true;
   String initFail = "";
 
   if (!initFlightControlTask()) {
     initFail = "FATAL: FlightControl init failed (sensors/servo?)";
     initOk = false;
-  } else if (!initTelemetryTask()) {
+  }
+  if (!initTelemetryTask()) {
     initFail = "FATAL: Telemetry init failed (LoRa/FS/GPS?)";
     initOk = false;
-  } else if (!initLoggerTask()) {
+  }
+  if (!initLoggerTask()) {
     initFail = "FATAL: Logger init failed";
     initOk = false;
   }
 
   if (!initOk) {
-    // Safe-hold: do NOT reboot in a loop (would lose state in flight and
-    // hides the error). Print clearly, flush, and blink the buzzer as alarm.
     Serial.println(initFail);
     Serial.flush();
     Serial.println("Halting — check wiring/sensors. Buzzer alarm active.");

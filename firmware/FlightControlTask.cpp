@@ -30,6 +30,8 @@ namespace {
 // Tries begin() on one sensor for up to SENSOR_INIT_RETRY_WINDOW_MS, beeping
 // the buzzer on every attempt (bench-validated: the LSM6DS3/BMP585 sometimes
 // only come up on a retry). Returns true on the first success.
+
+
 static bool beginSensorWithRetry(ISensor* sensor, const char* name) {
   const uint32_t start = millis();
   uint32_t attempt = 0;
@@ -370,34 +372,28 @@ void deployParachute() {
 
 }  // namespace
 
-bool initFlightControlTask() {
+FlighMode initFlightControlTask() {
   // I2C bus init is owned here (sensor bus user). See firmware.ino setup().
   Wire.begin(I2C_SDA, I2C_SCL);
 
   g_baro = new BMP585Sensor();
   g_imu  = new LSM6DS3Sensor();
+  
 
-  // IMU first: bench bring-up showed the LSM6DS3 must init before the
-  // BMP280 fallback driver configures the bus (order validated 2026-08-27).
-  // Distinguish which sensor failed so pad-side troubleshooting (buzzer
-  // alarm is the only visible symptom) doesn't require re-flashed firmware.
-  // Each gets a 10 s retry window (bench: sometimes begin() only succeeds
-  // on a retry); the buzzer ticks once per failed attempt.
-  if (!beginSensorWithRetry(g_imu, "LSM6DS3 (IMU)")) {
-    Serial.println("[FlightControl] FATAL: LSM6DS3 (IMU) init failed "
-                   "(wiring/address? see config.h I2C_ADDR_LSM6DS3)");
-    return false;
-  }
-  if (!beginSensorWithRetry(g_baro, "BMP585/BMP280 (baro)")) {
-    Serial.println("[FlightControl] FATAL: BMP585/BMP280 (baro) init failed "
-                   "(wiring/address? see config.h I2C_ADDR_BMP585)");
-    return false;
-  }
+  // trocar pelas funcoes da biblioteca em desenvolvimento
+  // verificar se realmente precisamos dessas duas verificacoes
+  //bool imuOk =  beginSensorWithRetry(g_imu,"LSM6DS3 (IMU)")
+  //bool baroOK = beginSensorWithRetry(g_baro, "BMP585/BMP280 (baro)")
+
 
   g_fsm = new FlightStateMachine(g_baro, g_imu);
-  if (!g_fsm->begin()) {
-    Serial.println("[FlightControl] FATAL: FSM initialization failed");
+  if (g_fsm->begin() == FlightMode::NO_FLIGHT) {
+    Serial.println("[FlightControl] FATAL: NO FLIGHT");
     return false;
+  }
+  else {
+    Serial.print("FlighMode: ");
+    Serial.println(flightModeToStr(g_fsm));
   }
   // g_fsm->begin() restored the NVS snapshot after a watchdog reboot:
   // mark the actuator as already fired so the task does not re-deploy,

@@ -47,12 +47,22 @@ FlightStateMachine::FlightStateMachine(BMP585Sensor* baro, LSM6DS3Sensor* imu)
       _stateEntryMs(0),
       _altAboveCount(0) {}
 
-bool FlightStateMachine::begin() {
-  if (!_baro || !_imu) {
-    Serial.println("[FSM] ERROR: null sensor pointer");
-    return false;
+FlightMode  FlightStateMachine::begin() {
+  if(_baro && _imu){
+    _mode = FlightMode::NOMINAL;
+    _ready = true;
+  }else if (_baro) {
+    _mode = FlightMode::BARO_ONLY;
+    _ready = true;
+  }else if (_imu){
+    _mode = FlightMode::IMU_ONLY;
+    _ready = true;
   }
-  _ready = true;
+  else{
+    _mode = FlightMode::NO_FLIGHT;
+    return FlightMode::NO_FLIGHT;
+  }
+
   // After a watchdog reboot mid-flight, resume where the FSM was instead of
   // starting over at IDLE (which would never re-arm and never deploy).
   restoreFromNVS();
@@ -60,7 +70,7 @@ bool FlightStateMachine::begin() {
   // has a valid snapshot to restore.
   persistToNVS();
   Serial.println("[FSM] Ready");
-  return true;
+  return _mode;
 }
 
 bool FlightStateMachine::isReady() {
@@ -69,6 +79,7 @@ bool FlightStateMachine::isReady() {
 
 void FlightStateMachine::reset() {
   _state            = IDLE;
+  _mode             = FlightMode::NOMINAL;
   _liftoffDetected  = false;
   _burnoutDetected  = false;
   _apogeeDetected   = false;

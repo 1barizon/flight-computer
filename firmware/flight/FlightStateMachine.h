@@ -34,6 +34,7 @@
 #include "sensors/ISensor.h"
 #include "sensors/LSM6DS3Sensor.h"
 #include "SensorData.h"
+#include "../config.h"
 
 /**
  * @brief Flight State Machine
@@ -127,6 +128,7 @@ public:
 private:
   BMP585Sensor*  _baro;
   LSM6DS3Sensor* _imu;
+  FlightMode     _mode;
   FlightState    _state;
   bool           _ready;
 

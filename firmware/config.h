@@ -176,6 +176,26 @@ static constexpr uint8_t FLUSH_EVERY_N = 10;
  */
 #define TX_GPS 18
 
+// Flight Mode
+enum class FlightMode: uint8_t {
+  NO_FLIGHT = 0,
+  NOMINAL = 1,
+  BARO_ONLY = 2,
+  IMU_ONLY = 3
+};
+
+inline const char* flightModeToStr(FlightMode mode){
+  switch (mode) {
+    case FlightMode::NOMINAL:   return "NOMINAL";
+    case FlightMode::BARO_ONLY: return "BARO_ONLY";
+    case FlightMode::IMU_ONLY:  return "IMU_ONLY";
+    case FlightMode::NO_FLIGHT:
+    default:                    return "NO_FLIGHT";
+  }
+}
+
+
+
 //==============================================================================
 // PARACHUTE CONTROL CONSTANTS
 //==============================================================================

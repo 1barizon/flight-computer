@@ -260,6 +260,7 @@ static constexpr float APOGEE_MAX_VZ            =  1.0f;  ///< m/s   |vz| below 
 // the apogee under >=1.1 m/s² pendulum motion. vz-only is immune because vz
 // comes from the barometer, not the accelerometer. See
 // extras/FSM_tester/analyze_apogee_robustness.py.
+static constexpr float FREEFALL_ACC_MIN = 0.2f;
 static constexpr float FREEFALL_ACC_THRESHOLD   = 11.5f;  ///< m/s²  total accel
 static constexpr float FREEFALL_MIN_HEIGHT      =  5.0f;  ///< m     minimum altitude
 static constexpr float FREEFALL_MAX_VZ          = -5.0f;  ///< m/s   vz must be below this

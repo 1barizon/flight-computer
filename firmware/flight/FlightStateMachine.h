@@ -160,6 +160,7 @@ private:
   // baro altitude above LIFTOFF_MIN_HEIGHT for 1-2 samples; a real ascent
   // stays above it. Require LIFTOFF_ALT_CONFIRM_CYCLES consecutive cycles.
   uint16_t _altAboveCount;
+  uint16_t _accDescentCount;
 
   // Time-in-state backstops (stuck-state recovery)
   uint32_t _stateEntryMs;        // millis() when the current state was entered

@@ -94,6 +94,7 @@ void FlightStateMachine::reset() {
   _liftoffAccelStartMs = 0;
   _stateEntryMs = millis();
   _altAboveCount = 0;
+  _accDescentCount = 0; 
   // Clear the persisted snapshot so the next boot starts fresh at IDLE.
   Preferences prefs;
   if (prefs.begin(NVS_NAMESPACE, false)) {
@@ -158,14 +159,15 @@ void FlightStateMachine::update() {
           }
         }
       }
+      // flight mode baro only 
       if(_mode == FlightMode::BARO_ONLY){
-        // flight mode baro only 
         _altAboveCount = (height > LIFTOFF_MIN_HEIGHT) ? _altAboveCount + 1 : 0;
         if (_altAboveCount >= LIFTOFF_ALT_CONFIRM_CYCLES){
           _liftoffDetected = true;
           transitionTo(ASCENT);
         }
       }
+      // flight mode imu only 
       if (_mode == FlightMode::IMU_ONLY){
         if (!_liftoffDetected) {
           if (detectLiftoffTimed(_filtAx, _filtAy, _filtAz)) {
@@ -174,30 +176,34 @@ void FlightStateMachine::update() {
           }
         }
       }
-
-
-
       break;
 
     case ASCENT:
       // Burnout is an informational sub-event; it does not change the state.
-      if (!_burnoutDetected && detectBurnout(_filtAx, _filtAy, _filtAz, height, vz)) {
-        _burnoutDetected = true;
-        Serial.printf("[FSM] BURNOUT  h=%.1f vz=%.2f acc=%.2f\n", height, vz, acc);
+      if (_mode == FlightMode::NOMINAL){
+        if (!_burnoutDetected && detectBurnout(_filtAx, _filtAy, _filtAz, height, vz)) {
+          _burnoutDetected = true;
+          Serial.printf("[FSM] BURNOUT  h=%.1f vz=%.2f acc=%.2f\n", height, vz, acc);
+        }
       }
-      // Apogee by vz only, single cycle. The az gate was removed (risk #5):
-      // apparent acceleration includes centripetal/pendulum terms and the
-      // accelerometer may have bias (real flight: az at rest = +2.81 m/s²),
-      // so filtered az can stay above -0.1 at the true apogee and the gate
-      // would lose it entirely. Sampling quantization noise makes |vz| briefly
-      // cross zero before the real apogee — benign: the deploy gate below
-      // (vz < -2 m/s sustained) still only fires on the real descent.
-      // Validated: extras/FSM_tester/validate_50hz_noise.py (0 premature
-      // deploys) and analyze_apogee_robustness.py.
-      if (!_apogeeDetected && detectApogee(vz)) {
-        _apogeeDetected = true;
-        _parachuteConfirmCount = 0;  // Reset deploy confirmation at apogee
-        transitionTo(DESCENT);
+
+
+      if (_mode == FlightMode::BARO_ONLY){
+        if (!_apogeeDetected && detectApogee(vz)) {
+          _apogeeDetected = true;
+          _parachuteConfirmCount = 0;  // Reset deploy confirmation at apogee
+          transitionTo(DESCENT);
+        }
+      }
+      
+      // mudar limites de acordo com a implementacao do driver do sensor
+      if (_mode == FlightMode::IMU_ONLY){
+        _accDescentCount = (acc >= 0.2 && acc <= 0.8) ? _accDescentCount + 1 : 0;
+        if (!_apogeeDetected && _accDescentCount >= 10) {
+          _apogeeDetected = true;
+          _parachuteConfirmCount = 0;  // Reset deploy confirmation at apogee
+          transitionTo(DESCENT);
+        }
       }
       break;
 
@@ -213,23 +219,31 @@ void FlightStateMachine::update() {
         transitionTo(LANDED);
         break;
       }
-      // Freefall is an informational sub-event within descent.
-      if (!_freefallDetected && detectFreefall(vz, height, acc)) {
-        _freefallDetected = true;
-        Serial.printf("[FSM] FREEFALL h=%.1f vz=%.2f acc=%.2f\n", height, vz, acc);
-      }
-      // Option A: deploy immediately after apogee, but only once descent is
-      // confirmed by a stable negative Vz (PARACHUTE_CONFIRM_CYCLES samples)
-      // and above the ground guard. Never deploys on ascent or near ground.
-      if (!_parachuteDeployed && detectParachute(height, vz)) {
-        if (++_parachuteConfirmCount >= PARACHUTE_CONFIRM_CYCLES) {
-          _parachuteDeployed = true;
-          persistToNVS();  // safety-critical: survive a reboot right after deploy
-          Serial.printf("[FSM] PARACHUTE DEPLOYED h=%.1f vz=%.2f\n", height, vz);
+
+      if (_mode == FlightMode::NOMINAL){
+        // Freefall is an informational sub-event within descent.
+        if (!_freefallDetected && detectFreefall(vz, height, acc)) {
+          _freefallDetected = true;
+          Serial.printf("[FSM] FREEFALL h=%.1f vz=%.2f acc=%.2f\n", height, vz, acc);
         }
-      } else {
-        _parachuteConfirmCount = 0;
+        // Option A: deploy immediately after apogee, but only once descent is
+        // confirmed by a stable negative Vz (PARACHUTE_CONFIRM_CYCLES samples)
+        // and above the ground guard. Never deploys on ascent or near ground.
+        if (!_parachuteDeployed && detectParachute(height, vz)) {
+          if (++_parachuteConfirmCount >= PARACHUTE_CONFIRM_CYCLES) {
+            _parachuteDeployed = true;
+            persistToNVS();  // safety-critical: survive a reboot right after deploy
+            Serial.printf("[FSM] PARACHUTE DEPLOYED h=%.1f vz=%.2f\n", height, vz);
+          }
+        } else {
+          _parachuteConfirmCount = 0;
+        }
       }
+
+      // detectar freefall em baro e imu only
+
+
+
       if (detectLanded(vz, height)) {
         transitionTo(LANDED);
       }
